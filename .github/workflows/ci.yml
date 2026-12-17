@@ -1,0 +1,68 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: ${{ matrix.os }}, Python ${{ matrix.python }}${{ matrix.lowest && ', lowest dependencies' || '' }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        python: ["3.11", "3.12", "3.13", "3.14"]
+        lowest: [false]
+        # The minimum versions, installed exactly, on the oldest Python.
+        include:
+          - { os: ubuntu-latest, python: "3.11", lowest: true }
+          - { os: macos-latest, python: "3.11", lowest: true }
+          - { os: windows-latest, python: "3.11", lowest: true }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Install
+        if: ${{ !matrix.lowest }}
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ".[dev]"
+      - name: Install with the minimum versions
+        if: ${{ matrix.lowest }}
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ".[dev]" numpy==2.3.0 scipy==1.16.0 gsw==3.6.20
+          python -c "import importlib.metadata as m; v = {p: m.version(p) for p in ('numpy', 'scipy', 'gsw')}; print(v); assert v == {'numpy': '2.3.0', 'scipy': '1.16.0', 'gsw': '3.6.20'}, v"
+      - name: Import the installed package
+        working-directory: ${{ runner.temp }}
+        run: python -c "import pymortools; print(pymortools.__version__, pymortools.__file__)"
+      - name: Tests and code checks
+        run: python -m pytest -v
+
+  format-and-types:
+    name: Black and mypy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.14"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install ".[dev]"
+      - name: Black
+        run: python -m black --check .
+      - name: mypy
+        run: python -m mypy

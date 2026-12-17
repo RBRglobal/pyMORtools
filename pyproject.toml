@@ -1,0 +1,70 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pyMORtools"
+dynamic = ["version"]
+description = "Process data from fourth-generation RBR instruments, read from .mor files."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+authors = [{ name = "RBR Ltd." }]
+requires-python = ">=3.11"
+# Minimums are those the lowest CI job installs exactly. No upper limits.
+dependencies = [
+    "numpy>=2.3",
+    "scipy>=1.16",
+    "gsw>=3.6.20",
+    # The reader's zstd: compression.zstd is in the standard library from Python 3.14.
+    "backports.zstd; python_version < '3.14'",
+]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Scientific/Engineering :: Oceanography",
+]
+
+[project.optional-dependencies]
+# Plotting is optional: `import pymortools` never loads these.
+plot = ["matplotlib", "cmocean"]
+# Everything needed to run the tests and the code checks.
+dev = ["pyMORtools[plot]", "pytest", "mypy", "black"]
+
+[project.urls]
+Source = "https://github.com/RBRglobal/pyMORtools"
+
+[tool.setuptools.dynamic]
+version = { attr = "pymortools.__version__" }
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# tests import the check scripts as the package `tools`.
+pythonpath = ["."]
+addopts = ["--strict-markers"]
+filterwarnings = ["error"]
+
+[tool.black]
+line-length = 100
+target-version = ["py311"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src", "tools"]
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+warn_return_any = true
+warn_unused_ignores = true
+warn_unused_configs = true
+warn_unreachable = true
+no_implicit_optional = true
+check_untyped_defs = true
+show_error_codes = true
+allow_redefinition = true
+
+[[tool.mypy.overrides]]
+module = ["scipy.*", "gsw.*", "matplotlib.*", "cmocean.*"]
+ignore_missing_imports = true
